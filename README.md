@@ -1,5 +1,11 @@
-# Accredify AI
-**Intelligent Academic Accreditation & Compliance Assistant**
+
+# 🎓 Accredify AI
+### Intelligent Academic Accreditation & Compliance Assistant
+
+🚀 **Live Demo:** https://accredify-ai-manmai.streamlit.app/
+
+💻 **GitHub Repository:** https://github.com/kadapamanmai/Accredify-AI
+
 
 Accredify AI is a local-first prototype that lets a user question an academic/accreditation PDF and receive answers grounded in retrieved passages with page references.
 
