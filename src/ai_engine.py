@@ -25,15 +25,15 @@ def answer_question(question, retriever, model=None, top_k=3):
     )
 
     prompt = f"""You are Accredify AI, a careful academic document assistant.
-Answer the user's question using ONLY the source passages below.
+
+Answer using ONLY the source passages below.
 
 Rules:
 - Do not use outside knowledge.
-- If the passages do not contain enough information, say so.
-- Do not invent policies, scores, dates or requirements.
-- Keep the answer clear and concise.
-- Cite supporting page numbers using [Page N].
-- Distinguish requirements from examples or suggestions.
+- Do not invent information.
+- Keep answers clear and concise.
+- Cite page numbers using [Page N].
+- If evidence is insufficient, say so.
 
 SOURCE PASSAGES:
 {context}
@@ -50,21 +50,58 @@ EVIDENCE-BASED ANSWER:"""
     )
 
     if not api_key:
-        raise ValueError("Gemini API key is missing. Configure GEMINI_API_KEY in Streamlit Secrets.")
+        return {
+            "answer": "Gemini API key is missing. Please configure GEMINI_API_KEY.",
+            "sources": sources,
+            "abstained": True,
+            "elapsed_seconds": time.perf_counter() - start,
+        }
 
     client = genai.Client(api_key=api_key)
 
-    response = client.models.generate_content(
-        model="gemini-3.8-flash",
-        contents=prompt,
-        config={"temperature": 0},
-    )
+    # Primary model followed by a fallback model.
+    models = [
+        "gemini-3.8-flash",
+        "gemini-2.5-flash",
+    ]
 
-    answer = (response.text or "").strip()
+    last_error = None
+
+    for selected_model in models:
+        for attempt in range(3):
+            try:
+                response = client.models.generate_content(
+                    model=selected_model,
+                    contents=prompt,
+                    config={"temperature": 0},
+                )
+
+                answer = (response.text or "").strip()
+
+                return {
+                    "answer": answer or "The model returned an empty response.",
+                    "sources": sources,
+                    "abstained": False,
+                    "elapsed_seconds": time.perf_counter() - start,
+                }
+
+            except Exception as e:
+                last_error = e
+                error = str(e)
+
+                if "503" in error or "UNAVAILABLE" in error:
+                    time.sleep(2 ** attempt)
+                    continue
+
+                break
 
     return {
-        "answer": answer or "The model returned an empty response.",
+        "answer": (
+            "The AI service is temporarily unavailable. "
+            "Your document was indexed successfully, but answer generation failed. "
+            "Please try again later."
+        ),
         "sources": sources,
-        "abstained": False,
+        "abstained": True,
         "elapsed_seconds": time.perf_counter() - start,
     }
